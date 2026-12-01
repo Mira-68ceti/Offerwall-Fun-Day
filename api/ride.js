@@ -51,7 +51,7 @@ async function readAll(KEY) {
 const ridersOf = (m, driver) => Object.keys(m).filter((n) => m[n].r === 'rider' && m[n].c === driver);
 const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 24);
 
-async function act(KEY, action, name, param) {
+async function act(KEY, action, name, param, x) {
   return withLock(KEY + ':lock', async () => {
     const m = await readAll(KEY);
     const me = m[name];
@@ -60,7 +60,10 @@ async function act(KEY, action, name, param) {
       const seats = Number(param);
       if (!Number.isInteger(seats) || seats < 1 || seats > 8) return 'bad';
       if (myRiders.length > seats) return 'seats_low';
-      await redis(['HSET', KEY, name, JSON.stringify({ r: 'driver', s: seats })]);
+      const rec = { r: 'driver', s: seats };
+      if (x && x.dest) rec.d = x.dest;
+      if (x && x.office) rec.o = 1;
+      await redis(['HSET', KEY, name, JSON.stringify(rec)]);
       return 'ok';
     }
     if (action === 'join') {
@@ -74,7 +77,9 @@ async function act(KEY, action, name, param) {
     }
     if (action === 'need') {
       if (myRiders.length > 0) return 'has_riders';
-      await redis(['HSET', KEY, name, JSON.stringify({ r: 'need' })]);
+      const rec = { r: 'need' };
+      if (x && x.to) { rec.t = x.to; if (x.note) rec.n = x.note; }
+      await redis(['HSET', KEY, name, JSON.stringify(rec)]);
       return 'ok';
     }
     if (action === 'own') {
@@ -100,7 +105,9 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!BASE || !TOKEN) return res.status(500).json({ error: 'storage not connected' });
   const ns = nsOf(req);
-  const KEY = BASE_KEY + (ns ? ':' + ns : '');
+  // ?leg=back is the separate carpool for the way home from the dinner.
+  const leg = req.query && req.query.leg === 'back' ? ':back' : '';
+  const KEY = BASE_KEY + (ns ? ':' + ns : '') + leg;
   try {
     if (req.method === 'POST') {
       let b = req.body;
@@ -108,7 +115,8 @@ module.exports = async (req, res) => {
       b = b || {};
       const name = clean(b.name), param = clean(b.param);
       if (name.length < 2) return res.status(400).json({ ok: false, code: 'bad' });
-      const code = await act(KEY, String(b.action || ''), name, param);
+      const x = { dest: clean(b.dest), office: !!b.office, to: b.to === 'office' ? 'office' : b.to === 'other' ? 'other' : '', note: clean(b.note) };
+      const code = await act(KEY, String(b.action || ''), name, param, x);
       return res.status(200).json({ ok: code === 'ok', code });
     }
     return res.status(200).json({ people: await readAll(KEY) });
