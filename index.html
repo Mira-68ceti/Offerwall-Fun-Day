@@ -196,6 +196,14 @@ a{color:inherit;text-decoration:none}
 .board-h button{font-size:13px;font-weight:700;color:var(--muted);padding:6px 12px;border-radius:99px;border:1px solid var(--line)}
 .g-muted.lock{padding:14px 16px;border:1px dashed var(--line);border-radius:14px;text-align:center}
 .locked .gated{display:none!important}
+.back-h{display:flex;gap:10px;align-items:center;padding:26px max(16px, env(safe-area-inset-right, 0px)) 4px max(16px, env(safe-area-inset-left, 0px))}
+.back-h .bi{font-size:28px;line-height:1}.back-h h2{margin:0;font-size:20px;font-weight:900}.back-h p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.tag-o{display:inline-block;margin-inline-start:6px;padding:2px 9px;border-radius:99px;background:rgba(198,244,50,.18);color:#C6F432;font-size:12px;font-weight:800}
+.tag-w{display:inline-block;margin-inline-start:6px;padding:2px 9px;border-radius:99px;background:rgba(255,210,63,.15);color:#FFD23F;font-size:12px;font-weight:800}
+.bform{display:grid;gap:10px;margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:14px}
+.bform .chkrow{display:flex;gap:10px;align-items:center;font-size:15px}.bform .chkrow input{width:22px;height:22px}
+.segrow{display:flex;gap:8px}.segrow .seg{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);font-weight:800;color:var(--muted)}
+.segrow .seg.cur{background:#FFD23F;color:#1B1040;border-color:#FFD23F}
 .hero{height:auto;display:block;padding:0}
 .hero-img{display:block;width:100%;height:auto}
 .card .art{background:#18264A}
@@ -289,6 +297,8 @@ a{color:inherit;text-decoration:none}
       <div><h2>הסעות</h2><p>יוצאים מהמשרד בסביבות 15:45. מי נוסע עם מי?</p></div>
     </div>
     <div class="rides" id="rides"></div>
+    <div class="back-h"><span class="bi" aria-hidden="true">🏠</span><div><h2>הסעה חזרה</h2><p>אחרי הארוחה. מי חוזר עם מי, למשרד או לכל מקום אחר.</p></div></div>
+    <div class="rides" id="back-rides"></div>
   </section>
 
   <section class="lockcard" id="lock-card" hidden>
@@ -1135,6 +1145,175 @@ function renderRides(){
 }
 loadRide();
 setInterval(function(){ if(!document.hidden && !rideBusy) loadRide(); }, 8000);
+
+
+/* ---------- Ride back (after the dinner): separate from the ride there ---------- */
+var BACK_URL = '/api/ride?leg=back';
+var back = {}, backErr = '', backBusy = false, backForm = null, backMsgText = '';
+var BACK_MSG = {full:'האוטו התמלא בינתיים. בחרו אוטו אחר.', has_riders:'יש לכם נוסעים. בטלו קודם את האוטו שלכם.', seats_low:'יש לכם כבר יותר נוסעים מהמקומות האלה.', no_car:'האוטו כבר לא זמין.', bad:'משהו השתבש, נסו שוב.'};
+function bRiders(d){ return Object.keys(back).filter(function(n){ return back[n].r === 'rider' && back[n].c === d; }); }
+function loadBack(){
+  return fetch(BACK_URL + '&t=' + Date.now()).then(function(r){
+    return r.json().catch(function(){ return null; }).then(function(j){ if(!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status)); return j; });
+  }).then(function(j){ back = (j && j.people) || {}; backErr = ''; })
+    .catch(function(e){ backErr = e && e.message ? e.message : 'error'; })
+    .then(renderBack);
+}
+function bApply(action, param, x){
+  var me = getName(); x = x || {};
+  if(action === 'driver'){ var o = {r:'driver', s:Number(param)}; if(x.dest) o.d = x.dest; if(x.office) o.o = 1; back[me] = o; }
+  else if(action === 'join') back[me] = {r:'rider', c:param};
+  else if(action === 'need'){ var q = {r:'need'}; if(x.to){ q.t = x.to; if(x.note) q.n = x.note; } back[me] = q; }
+  else if(action === 'own') back[me] = {r:'own'};
+  else if(action === 'clear'){ Object.keys(back).forEach(function(n){ if(back[n].r === 'rider' && back[n].c === me) delete back[n]; }); delete back[me]; }
+  else if(action === 'kick'){ if(back[param] && back[param].c === me) delete back[param]; }
+}
+function bAct(action, param, x){
+  var me = getName();
+  if(!me || backBusy) return;
+  backBusy = true; backMsg(''); backForm = null;
+  bApply(action, param, x); renderBack();
+  var body = {action:action, name:me, param:param || ''};
+  x = x || {}; if(x.dest) body.dest = x.dest; if(x.office) body.office = true; if(x.to) body.to = x.to; if(x.note) body.note = x.note;
+  return fetch(BACK_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ backMsg(j.ok ? '' : (BACK_MSG[j.code] || BACK_MSG.bad)); })
+    .catch(function(){ backMsg('אין חיבור כרגע. השינוי לא נשמר, נסו שוב.'); })
+    .then(function(){ backBusy = false; return loadBack(); });
+}
+function backMsg(t){ var m = $('#b-msg'); if(m) m.textContent = t; backMsgText = t; }
+function bBtn(label, cls, fn){ var b = h('button','btn ' + cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+function toDest(rec){ return rec.d ? 'ל' + rec.d : 'יעד לא צוין'; }
+
+function renderBack(){
+  var box = $('#back-rides'); if(!box) return;
+  var me = getName(), my = me ? back[me] : null;
+  box.innerHTML = '';
+  if(backErr) box.appendChild(h('p','g-muted','לא הצלחנו לטעון את ההסעות חזרה. (' + backErr + ')'));
+
+  /* status */
+  var done = ROSTER.filter(function(n){ return back[n] && back[n].r !== 'need'; }).length;
+  var sum = h('div','r-card');
+  sum.appendChild(h('div','r-big', done + ' מתוך ' + ROSTER.length + ' סידרו דרך חזרה'));
+  var bar = h('div','r-bar'); var fill = h('i'); fill.style.width = (ROSTER.length ? Math.round(100*done/ROSTER.length) : 0) + '%'; bar.appendChild(fill); sum.appendChild(bar);
+  var allc = h('div','chips');
+  ROSTER.forEach(function(n){ var st = back[n]; allc.appendChild(nameChip(n, !st ? 'warn' : st.r === 'need' ? 'need' : 'ok')); });
+  sum.appendChild(allc);
+  var lg = h('div','legend');
+  [['ok','יש הסעה חזרה'],['need','מחפשים הסעה'],['warn','עוד לא ענו']].forEach(function(x){ var sp = h('span'); sp.appendChild(h('i', x[0])); sp.appendChild(document.createTextNode(x[1])); lg.appendChild(sp); });
+  sum.appendChild(lg);
+  box.appendChild(sum);
+
+  /* who needs a ride back (drivers want to see this) */
+  var needers = Object.keys(back).filter(function(n){ return back[n].r === 'need'; });
+  if(needers.length){
+    var nc = h('div','r-card'); nc.appendChild(h('h3','g-h3','מחפשים הסעה חזרה (' + needers.length + ')'));
+    needers.forEach(function(n){
+      var q = back[n], line = h('div','r-line');
+      line.appendChild(document.createTextNode(n + ' · ' + (q.t === 'office' ? 'למשרד' : (q.n ? 'ל' + q.n : 'לכל מקום'))));
+      nc.appendChild(line);
+    });
+    box.appendChild(nc);
+  }
+
+  /* me */
+  var mine = h('div','r-card');
+  if(!me){ mine.appendChild(h('p','g-muted','בחרו את השם שלכם למעלה כדי לסדר הסעה חזרה.')); }
+  else {
+    mine.appendChild(h('p','r-line','שלום ' + me + '. איך חוזרים אחרי הארוחה?'));
+    var act = h('div','r-act');
+    if(!my){
+      act.appendChild(bBtn('🚗 אני נוהג/ת חזרה','main-ok',function(){ backForm = 'drive'; renderBack(); }));
+      act.appendChild(bBtn('🙋 צריך/ה הסעה חזרה','ok',function(){ backForm = 'need'; renderBack(); }));
+      act.appendChild(bBtn('🚶 מסדר/ת לבד','ok',function(){ bAct('own'); }));
+    } else if(my.r === 'driver'){
+      var rs0 = bRiders(me);
+      act.appendChild(h('p','r-line','אתם נוהגים חזרה, ' + toDest(my) + (my.o ? ' (אפשר לעבור במשרד)' : '') + '. ' + rs0.length + ' מתוך ' + my.s + ' מקומות תפוסים.'));
+      act.appendChild(bBtn('שנו פרטים','ok',function(){ backForm = 'drive'; renderBack(); }));
+      act.appendChild(bBtn('בטלו את האוטו שלי','ok',function(){ bAct('clear'); }));
+    } else if(my.r === 'need'){
+      act.appendChild(h('p','r-line','מחפשים לכם הסעה חזרה' + (my.t === 'office' ? ' למשרד' : (my.n ? ' ל' + my.n : '')) + '. בחרו אוטו מהרשימה למטה.'));
+      act.appendChild(bBtn('שנו פרטים','ok',function(){ backForm = 'need'; renderBack(); }));
+      act.appendChild(bBtn('בטלו','ok',function(){ bAct('clear'); }));
+    } else if(my.r === 'rider'){
+      act.appendChild(h('p','r-line','אתם חוזרים עם ' + my.c + '.'));
+      act.appendChild(bBtn('אני לא חוזר/ת איתם','ok',function(){ bAct('clear'); }));
+    } else {
+      act.appendChild(h('p','r-line','אתם מסדרים חזרה לבד.'));
+      act.appendChild(bBtn('בטלו, אני צריך/ה הסעה','ok',function(){ bAct('clear'); }));
+    }
+    mine.appendChild(act);
+
+    if(backForm === 'drive'){
+      var f = h('div','bform');
+      f.appendChild(h('label','g-lab','לאן אתם נוסעים אחרי הארוחה?'));
+      var dest = h('input','g-input'); dest.type = 'text'; dest.maxLength = 24; dest.placeholder = 'למשל: רעננה'; dest.value = (my && my.r === 'driver' && my.d) ? my.d : '';
+      f.appendChild(dest);
+      var cr = h('label','chkrow'); var ck = h('input'); ck.type = 'checkbox'; ck.checked = !!(my && my.r === 'driver' && my.o);
+      cr.appendChild(ck); cr.appendChild(document.createTextNode('אפשר לעבור במשרד בדרך')); f.appendChild(cr);
+      f.appendChild(h('label','g-lab','כמה נוסעים אפשר לקחת איתכם (בלי אתכם)?'));
+      var sg = h('div','seatpick');
+      for(var k = 1; k <= 6; k++){ (function(n){
+        var b = h('button','seatbtn' + (my && my.r === 'driver' && my.s === n ? ' cur' : ''), String(n)); b.type = 'button';
+        b.addEventListener('click', function(){ bAct('driver', String(n), {dest:dest.value.replace(/\s+/g,' ').trim(), office:ck.checked}); });
+        sg.appendChild(b); })(k); }
+      f.appendChild(sg);
+      f.appendChild(h('p','g-muted','בחירת מספר המקומות שומרת את ההצעה.'));
+      mine.appendChild(f);
+    }
+    if(backForm === 'need'){
+      var f2 = h('div','bform'); var to = (my && my.r === 'need' && my.t) || 'office';
+      f2.appendChild(h('label','g-lab','לאן צריך להגיע?'));
+      var seg = h('div','segrow'); var other = h('input','g-input'); other.type = 'text'; other.maxLength = 24; other.placeholder = 'לאיזה מקום? למשל: רמת גן'; other.value = (my && my.n) || ''; other.hidden = to !== 'other';
+      [['office','למשרד'],['other','למקום אחר']].forEach(function(o){
+        var b = h('button','seg' + (to === o[0] ? ' cur' : ''), o[1]); b.type = 'button';
+        b.addEventListener('click', function(){ to = o[0]; seg.querySelectorAll('.seg').forEach(function(x){ x.classList.remove('cur'); }); b.classList.add('cur'); other.hidden = to !== 'other'; if(to === 'other') other.focus(); });
+        seg.appendChild(b); });
+      f2.appendChild(seg); f2.appendChild(other);
+      f2.appendChild(bBtn('שמרו', 'main-ok', function(){ bAct('need', '', {to:to, note: to === 'other' ? other.value.replace(/\s+/g,' ').trim() : ''}); }));
+      mine.appendChild(f2);
+    }
+  }
+  var msg = h('p','r-msg'); msg.id = 'b-msg'; msg.setAttribute('role','status'); msg.textContent = backMsgText; mine.appendChild(msg);
+  box.appendChild(mine);
+
+  /* cars back */
+  var cars = h('div','r-cars');
+  var drivers = Object.keys(back).filter(function(n){ return back[n].r === 'driver'; });
+  drivers.sort(function(a,b){ return (back[b].s - bRiders(b).length) - (back[a].s - bRiders(a).length); });
+  cars.appendChild(h('h3','g-h3','רכבים חזרה (' + drivers.length + ')'));
+  if(!drivers.length) cars.appendChild(h('p','g-muted','עוד אין רכבים חזרה. מי נוהג ראשון?'));
+  drivers.forEach(function(d){
+    var rs = bRiders(d), cap = back[d].s, left = cap - rs.length;
+    var c = h('div','car' + (left <= 0 ? ' full' : ''));
+    var hd = h('div','car-h'); hd.appendChild(h('div','car-t','🚗 האוטו של ' + d)); hd.appendChild(h('div','car-n', rs.length + '/' + cap)); c.appendChild(hd);
+    var dl = h('div','r-line'); dl.appendChild(document.createTextNode('נוסע/ת: ' + toDest(back[d])));
+    if(back[d].o) dl.appendChild(h('span','tag-o','עובר במשרד'));
+    c.appendChild(dl);
+    c.appendChild(seatDots(cap, rs.length));
+    var cw = h('div','chips');
+    if(!rs.length) cw.appendChild(h('span','g-muted','עוד אין נוסעים'));
+    rs.forEach(function(n){
+      var ch = nameChip(n,'ok');
+      if(me === d){ var x = h('button','x','✕'); x.type = 'button'; x.setAttribute('aria-label','הסירו את ' + n); x.addEventListener('click', function(){ bAct('kick', n); }); ch.appendChild(x); }
+      cw.appendChild(ch);
+    });
+    c.appendChild(cw);
+    if(me && me !== d && !(my && my.r === 'rider' && my.c === d)){
+      if(left > 0){
+        var jb = h('button','btn main-ok','הצטרפו לאוטו הזה'); jb.type = 'button'; jb.style.height = '46px'; jb.style.fontSize = '16px';
+        jb.addEventListener('click', function(){ bAct('join', d); }); c.appendChild(jb);
+        if(my && my.r === 'need' && my.t === 'office' && !back[d].o) c.appendChild(h('div','tag-w','הנהג/ת לא עובר/ת במשרד'));
+      } else c.appendChild(h('div','g-muted','האוטו מלא'));
+    } else if(my && my.r === 'rider' && my.c === d){ c.appendChild(h('div','r-ok','אתם באוטו הזה')); }
+    cars.appendChild(c);
+  });
+  box.appendChild(cars);
+}
+loadBack();
+setInterval(function(){ if(!document.hidden && !backBusy && !backForm) loadBack(); }, 8000);
+/* when the name changes in the first carpool, refresh this one too */
+document.addEventListener('change', function(e){ if(e.target && e.target.id === 'r-me') setTimeout(renderBack, 0); });
 
 /* ---------- Access: the server decides what this visitor may see ---------- */
 function isUnlocked(){ return !!(STATUS.owner || STATUS.r1 || STATUS.r2); }
