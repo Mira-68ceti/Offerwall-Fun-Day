@@ -591,11 +591,11 @@ function render(){
   $('#main').innerHTML='';
   STOPS.forEach(function(s){ $('#main').appendChild(card(s)); });
   loadImgs($('#main'));
-  var n = 0;
-  STOPS.forEach(function(s){ if(done[s.id]) n++; });
-  $('#count').textContent = n + ' מתוך ' + STOPS.length;
+  var n = 0, tot = 0;
+  STOPS.forEach(function(s){ if(s.noArrive) return; tot++; if(done[s.id]) n++; });
+  $('#count').textContent = n + ' מתוך ' + tot;
   var bar = $('#bar'); bar.innerHTML = '';
-  STOPS.forEach(function(s){ bar.appendChild(el('i', done[s.id] ? 'on' : '')); });
+  STOPS.forEach(function(s){ if(!s.noArrive) bar.appendChild(el('i', done[s.id] ? 'on' : '')); });
 }
 
 
@@ -629,6 +629,7 @@ function buildCta(s){
     a.href = n.url; a.target = '_blank'; a.rel = 'noopener';
     c.appendChild(a);
   });
+  if(s.noArrive) return;
   var ok = el('button', 'btn ok');
   ok.type = 'button';
   function paint(){ ok.setAttribute('aria-pressed', done[s.id] ? 'true':'false'); ok.textContent = done[s.id] ? '✓ הגעתם לתחנה' : 'הגעתי לתחנה'; }
