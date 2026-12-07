@@ -1,5 +1,5 @@
 // GET /api/img?n=sub|leave|moo|r1|r2  -> JPEG, only when allowed (owner code, or the moment has arrived)
-const { roundOpen, leaveOpen, checkOwner } = require('./_guard');
+const { roundOpen, leaveOpen, stopsOpen, checkOwner } = require('./_guard');
 const IMG = require('./_img');
 
 module.exports = async (req, res) => {
@@ -8,7 +8,7 @@ module.exports = async (req, res) => {
     if (!Object.prototype.hasOwnProperty.call(IMG, n)) return res.status(404).end();
     const who = await checkOwner(req);
     const owner = who === 'ok';
-    let ok = owner;
+    let ok = owner || (n === 'sub' || n === 'moo' || n === 'leave' ? stopsOpen() : false);
     if (n === 'leave') ok = ok || leaveOpen();
     if (n === 'r1') ok = ok || roundOpen(1);
     if (n === 'r2') ok = ok || roundOpen(2);

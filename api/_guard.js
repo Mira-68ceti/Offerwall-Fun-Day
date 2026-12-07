@@ -34,6 +34,9 @@ const roundOpen = (r) => Date.now() >= ROUND_AT[r];
 // "Leave now" alert: 15:40 Israel time on 14.12 (set L_AT in Vercel to rehearse)
 const LEAVE_AT = AT('L_AT', Date.UTC(2026, 11, 14, 13, 40, 0));
 const leaveOpen = () => Date.now() >= LEAVE_AT;
+// The whole itinerary opens for everyone at 15:45 Israel time on 14.12 (set S_AT in Vercel to rehearse)
+const STOPS_AT = AT('S_AT', Date.UTC(2026, 11, 14, 13, 45, 0));
+const stopsOpen = () => Date.now() >= STOPS_AT;
 
 const safeEq = (a, b) => {
   const x = crypto.createHash('sha256').update(String(a)).digest();
@@ -58,4 +61,4 @@ async function checkOwner(req) {
   return 'bad';
 }
 
-module.exports = { redis, ROUND_AT, roundOpen, leaveOpen, checkOwner };
+module.exports = { redis, ROUND_AT, roundOpen, leaveOpen, stopsOpen, checkOwner };
