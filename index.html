@@ -303,7 +303,7 @@ a{color:inherit;text-decoration:none}
 
   <section class="lockcard" id="lock-card" hidden>
     <div class="lc-ic" aria-hidden="true">🔒</div>
-    <h2 id="lock-h">ההפתעות נפתחות ב-14.12 בשעה 16:00</h2>
+    <h2 id="lock-h">ההפתעות נפתחות ב-14.12 בשעה 15:45</h2>
     <p class="lc-when" id="lock-when"></p>
     <p class="g-muted" id="lock-sub">בינתיים סגרו הסעה.</p>
     <form class="code-form" id="code-form" autocomplete="off" hidden>
@@ -667,7 +667,7 @@ var QCACHE = {};     /* questions are fetched from the server only when a round 
 var ROUND_META = {1:{title:'סבב 1', sub:'בדרך לחדר הבריחה'}, 2:{title:'סבב 2', sub:'אחרי החדר, בדרך למסעדה'}};
 /* Which rounds are open is decided by the server clock (14.12.2026: round 1 at 16:00, round 2 at 18:00 Israel time). */
 var ROUND_TIME = {1:'16:00', 2:'18:00'};
-var STATUS = {r1:false, r2:false, leave:false, owner:false, counts:null};
+var STATUS = {r1:false, r2:false, leave:false, full:false, owner:false, counts:null};
 function testMode(){ return !!STATUS.owner; }   /* organiser preview: sees everything, nothing is saved to the shared table */
 function roundOpen(r){ return STATUS.owner || !!STATUS['r' + r]; }
 function roundQs(r){ return QCACHE[r] || []; }
@@ -1316,15 +1316,15 @@ setInterval(function(){ if(!document.hidden && !backBusy && !backForm) loadBack(
 document.addEventListener('change', function(e){ if(e.target && e.target.id === 'r-me') setTimeout(renderBack, 0); });
 
 /* ---------- Access: the server decides what this visitor may see ---------- */
-function isUnlocked(){ return !!(STATUS.owner || STATUS.r1 || STATUS.r2); }
+function isUnlocked(){ return !!(STATUS.owner || STATUS.full || STATUS.r1 || STATUS.r2); }
 function applyLock(){
-  var owner = !!STATUS.owner, anyOpen = !!(STATUS.r1 || STATUS.r2);
+  var owner = !!STATUS.full, anyOpen = !!(STATUS.r1 || STATUS.r2);
   var app = $('.app');
   app.classList.toggle('locked', !owner);
   app.classList.toggle('showgame', !owner && anyOpen);
   $('#lock-card').hidden = owner;
   if(!owner){
-    $('#lock-h').textContent = anyOpen ? 'הטריוויה פתוחה' : 'ההפתעות נפתחות ב-14.12 בשעה 16:00';
+    $('#lock-h').textContent = anyOpen ? 'הטריוויה פתוחה' : 'ההפתעות נפתחות ב-14.12 בשעה 15:45';
     $('#lock-when').textContent = '';
     $('#lock-sub').textContent = anyOpen ? 'שאר ההפתעות יתגלו בהמשך הערב.' : 'בינתיים סגרו הסעה.';
   }
@@ -1334,13 +1334,13 @@ function applyLock(){
 function loadStatus(){
   return apiGet('/api/quiz').then(function(j){
     if(j.bad){ try { localStorage.removeItem('ow-k'); } catch(e){} }
-    STATUS = {r1:!!j.r1, r2:!!j.r2, leave:!!j.leave, owner:!!j.owner, counts:j.counts || null};
+    STATUS = {r1:!!j.r1, r2:!!j.r2, leave:!!j.leave, full:!!j.full, owner:!!j.owner, counts:j.counts || null};
     var p = Promise.resolve();
-    if(STATUS.owner && !STOPS.length){
+    if(STATUS.full && !STOPS.length){
       p = apiGet('/api/quiz?stops=1').then(function(x){ STOPS = x.stops || []; render(); });
     }
     if((STATUS.owner || STATUS.r1) && !PRIZES.length){ p = p.then(function(){ return loadRoundQs(1).catch(function(){}); }); }
-    if(!STATUS.owner && STOPS.length){ STOPS = []; $('#main').innerHTML = ''; }
+    if(!STATUS.full && STOPS.length){ STOPS = []; $('#main').innerHTML = ''; }
     return p.then(function(){ applyLock(); renderRounds(); checkRounds(); checkLeave(); });
   }).catch(function(){ /* offline: keep what we have */ });
 }
