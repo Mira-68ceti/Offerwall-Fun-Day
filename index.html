@@ -694,7 +694,7 @@ function getName(){ try { return localStorage.getItem('ow-name') || ''; } catch(
 function setName(v){ try { localStorage.setItem('ow-name', v); } catch(e){} }
 function pkey(r){ return (testMode() ? 'ow-test-played-' : 'ow-played-') + r; }
 function getPlayed(r){ try { return JSON.parse(localStorage.getItem(pkey(r)) || 'null'); } catch(e){ return null; } }
-function setPlayed(r, o){ try { localStorage.setItem(pkey(r), JSON.stringify(o)); } catch(e){} }
+function setPlayed(r, o){ if(testMode()) return; try { localStorage.setItem(pkey(r), JSON.stringify(o)); } catch(e){} }
 function anyPlayedName(){ var p = getPlayed(1) || getPlayed(2); return p ? p.name : getName(); }
 
 /* ----- leaderboard storage (shared via /api/scores) ----- */
@@ -740,7 +740,7 @@ function flushPending(){
   return flushing;
 }
 function submitScore(o){
-  if(testMode()) return Promise.resolve();
+  if(testMode()) return postScore(o).catch(function(){});   /* organiser rehearsal board, separate from the real one */
   if(!SCORE_URL){ addLocal(o); return Promise.resolve(); }
   var q = getPending(); q.push(o); setPending(q);
   return flushPending();
@@ -769,6 +769,7 @@ function showBoard(target, me, limit, silent){
   if(!silent) target.innerHTML = '<p class="g-muted">טוען טבלה…</p>';
   fetchBoard().then(function(list){
     target.innerHTML = '';
+    if(testMode()) target.appendChild(el('p','g-muted','לוח בדיקה: רק מי שמחובר עם קוד המארגן רואה אותו. הלוח האמיתי נפרד.'));
     target.appendChild(boardEl(list, me, limit));
     if(!SCORE_URL) target.appendChild(el('p','g-muted','הטבלה שמורה כרגע רק במכשיר הזה.'));
   }).catch(function(err){
@@ -1338,6 +1339,7 @@ function applyLock(){
 function loadStatus(){
   return apiGet('/api/quiz').then(function(j){
     if(j.bad){ try { localStorage.removeItem('ow-k'); } catch(e){} }
+    SCORE_URL = j.owner ? '/api/scores?ns=owner' : '/api/scores';
     STATUS = {r1:!!j.r1, r2:!!j.r2, leave:!!j.leave, full:!!j.full, owner:!!j.owner, counts:j.counts || null};
     var p = Promise.resolve();
     if(STATUS.full && !STOPS.length){
@@ -1345,7 +1347,7 @@ function loadStatus(){
     }
     if((STATUS.owner || STATUS.r1) && !PRIZES.length){ p = p.then(function(){ return loadRoundQs(1).catch(function(){}); }); }
     if(!STATUS.full && STOPS.length){ STOPS = []; $('#main').innerHTML = ''; }
-    return p.then(function(){ applyLock(); renderRounds(); checkRounds(); checkLeave(); });
+    return p.then(function(){ applyLock(); renderRounds(); checkRounds(); checkLeave(); if(typeof refreshMainBoard === 'function') refreshMainBoard(true); });
   }).catch(function(){ /* offline: keep what we have */ });
 }
 function leaveSeen(){ try { return localStorage.getItem('ow-leave') === '1'; } catch(e){ return false; } }
