@@ -306,7 +306,7 @@ a{color:inherit;text-decoration:none}
 
   <section class="lockcard" id="lock-card" hidden>
     <div class="lc-ic" aria-hidden="true">🔒</div>
-    <h2 id="lock-h">ההפתעות נפתחות ב-14.12 בשעה 15:45</h2>
+    <h2 id="lock-h">ההפתעות נפתחות ב-14.12 בשעה 11:20</h2>
     <p class="lc-when" id="lock-when"></p>
     <p class="g-muted" id="lock-sub">בינתיים סגרו הסעה.</p>
     <form class="code-form" id="code-form" autocomplete="off" hidden>
@@ -669,8 +669,8 @@ var SCORE_URL = '/api/scores';
 
 var QCACHE = {};     /* questions are fetched from the server only when a round is open */
 var ROUND_META = {1:{title:'סבב 1', sub:'בדרך לחדר הבריחה'}, 2:{title:'סבב 2', sub:'אחרי החדר, בדרך למסעדה'}};
-/* Which rounds are open is decided by the server clock (14.12.2026: round 1 at 16:00, round 2 at 18:00 Israel time). */
-var ROUND_TIME = {1:'16:00', 2:'18:00'};
+/* Which rounds are open is decided by the server clock (14.12.2026: round 1 at 15:45, round 2 at 18:00 Israel time). */
+var ROUND_TIME = {1:'15:45', 2:'18:00'};
 var STATUS = {r1:false, r2:false, leave:false, full:false, owner:false, counts:null};
 function testMode(){ return !!STATUS.owner; }   /* organiser preview: sees everything, nothing is saved to the shared table */
 function roundOpen(r){ return STATUS.owner || !!STATUS['r' + r]; }
@@ -1329,7 +1329,7 @@ function applyLock(){
   app.classList.toggle('showgame', !owner && anyOpen);
   $('#lock-card').hidden = owner;
   if(!owner){
-    $('#lock-h').textContent = anyOpen ? 'הטריוויה פתוחה' : 'ההפתעות נפתחות ב-14.12 בשעה 15:45';
+    $('#lock-h').textContent = anyOpen ? 'הטריוויה פתוחה' : 'ההפתעות נפתחות ב-14.12 בשעה 11:20';
     $('#lock-when').textContent = '';
     $('#lock-sub').textContent = anyOpen ? 'שאר ההפתעות יתגלו בהמשך הערב.' : 'בינתיים סגרו הסעה.';
   }
