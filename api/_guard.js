@@ -19,7 +19,7 @@ async function redis(command) {
   return j.result;
 }
 
-// Round opening times. 14.12.2026 at 16:00 and 18:00 Israel time (UTC+2 in December).
+// Round opening times. 14.12.2026 at 15:45 and 18:00 Israel time (UTC+2 in December).
 // For a rehearsal you can set R1_AT / R2_AT in Vercel (e.g. 2026-11-20T14:00:00Z); remove them before the event.
 const AT = (envName, fallback) => {
   const v = process.env[envName];
@@ -27,15 +27,15 @@ const AT = (envName, fallback) => {
   return isNaN(t) ? fallback : t;
 };
 const ROUND_AT = {
-  1: AT('R1_AT', Date.UTC(2026, 11, 14, 14, 0, 0)),
+  1: AT('R1_AT', Date.UTC(2026, 11, 14, 13, 45, 0)),
   2: AT('R2_AT', Date.UTC(2026, 11, 14, 16, 0, 0)),
 };
 const roundOpen = (r) => Date.now() >= ROUND_AT[r];
 // "Leave now" alert: 15:40 Israel time on 14.12 (set L_AT in Vercel to rehearse)
 const LEAVE_AT = AT('L_AT', Date.UTC(2026, 11, 14, 13, 40, 0));
 const leaveOpen = () => Date.now() >= LEAVE_AT;
-// The whole itinerary opens for everyone at 15:45 Israel time on 14.12 (set S_AT in Vercel to rehearse)
-const STOPS_AT = AT('S_AT', Date.UTC(2026, 11, 14, 13, 45, 0));
+// The whole itinerary opens for everyone at 11:20 Israel time on 14.12 (set S_AT in Vercel to rehearse)
+const STOPS_AT = AT('S_AT', Date.UTC(2026, 11, 14, 9, 20, 0));
 const stopsOpen = () => Date.now() >= STOPS_AT;
 
 const safeEq = (a, b) => {
